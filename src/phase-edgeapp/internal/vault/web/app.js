@@ -84,13 +84,11 @@ async function boot() {
     state.initialized = !!st.initialized;
     if (!state.initialized) {
       $('authTitle').textContent = '创建主账户';
-      $('authSub').textContent = '首次使用，请设置登录凭据与主密钥密码';
       $('masterField').hidden = false;
       $('masterPassword').required = true;
       $('authSubmit').textContent = '创建主账户';
     } else {
       $('authTitle').textContent = '登录';
-      $('authSub').textContent = '请输入您的凭据以继续';
       $('authSubmit').textContent = '登录';
     }
     $('authView').hidden = false;
