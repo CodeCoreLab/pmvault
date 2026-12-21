@@ -1,0 +1,100 @@
+name: release-windows
+
+# 发布流水（与 xmtool-versioning 发布链对齐）：
+#   push tag v* 或 workflow_dispatch 传 tag -> windows-latest 构建 -> 打包 + SHA256SUMS -> 附到同名 Release
+#   dry_run=true 时只构建并上传 workflow artifact，不写 Release
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "release tag (e.g. v1.0.1)"
+        required: true
+        default: "v1.0.1"
+      dry_run:
+        description: "只构建+校验和，不上传 Release"
+        type: boolean
+        default: false
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.23"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 版本一致性断言（tag = VERSION）
+        shell: bash
+        run: |
+          VER="${TAG#v}"
+          CV=$(tr -d '\r\n' < VERSION)
+          echo "tag=$VER VERSION=$CV"
+          [ "$CV" = "$VER" ] || { echo "版本不一致：tag=$VER VERSION=$CV"; exit 1; }
+
+      - name: 构建两个 Windows 包（桌面版 vaultd / 原生窗口版 vaultgui）
+        shell: bash
+        env:
+          PYTHONUTF8: "1"
+          PYTHONIOENCODING: "utf-8"
+        run: |
+          python - <<'PY'
+          import os, subprocess, sys
+          for d in ("src/phase-a", "src/phase-edgeapp"):
+              cands = [f for f in os.listdir(d) if f.endswith(".py") and "打包" in f]
+              if len(cands) != 1:
+                  sys.exit(f"{d}: 打包脚本定位失败 {cands}")
+              print("run", d, cands[0], flush=True)
+              r = subprocess.run([sys.executable, cands[0]], cwd=d)
+              if r.returncode != 0:
+                  sys.exit(f"{d} 打包失败 rc={r.returncode}")
+          PY
+
+      - name: 产物改名 + 校验和
+        shell: bash
+        env:
+          PYTHONUTF8: "1"
+        run: |
+          python - <<'PY'
+          import glob, os, shutil, sys
+          ver = os.environ["TAG"].lstrip("v")
+          zips = sorted(glob.glob("dist/*.zip"))
+          print("dist zips:", zips)
+          for key, dst in (("桌面版", f"dist/pmvault-browser-{ver}.zip"), ("原生窗口版", f"dist/pmvault-native-{ver}.zip")):
+              hit = [p for p in zips if key in os.path.basename(p)]
+              if len(hit) != 1:
+                  sys.exit(f"未找到唯一 {key} 包: {zips}")
+              shutil.copy2(hit[0], dst)
+              print(dst, os.path.getsize(dst))
+          PY
+          cd dist
+          sha256sum pmvault-*.zip > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pmvault-release
+          path: dist/
+
+      - name: 上传 Release
+        if: ${{ !inputs.dry_run }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1 || gh release create "$TAG" --repo "${{ github.repository }}" --title "$TAG" --generate-notes
+          gh release upload "$TAG" dist/pmvault-*.zip dist/SHA256SUMS.txt --clobber --repo "${{ github.repository }}"
