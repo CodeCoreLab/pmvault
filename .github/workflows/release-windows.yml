@@ -78,7 +78,7 @@ jobs:
           python - <<'PY'
           import glob, os, shutil, sys
           ver = os.environ["TAG"].lstrip("v")
-          zips = sorted(glob.glob("dist/*.zip"))
+          zips = sorted(glob.glob("dist/*.zip") + glob.glob("*.zip"))  # phase-a 写 dist/，phase-edgeapp 写仓库根
           print("dist zips:", zips)
           for key, dst in (("桌面版", f"dist/pmvault-browser-{ver}.zip"), ("原生窗口版", f"dist/pmvault-native-{ver}.zip")):
               hit = [p for p in zips if key in os.path.basename(p)]
