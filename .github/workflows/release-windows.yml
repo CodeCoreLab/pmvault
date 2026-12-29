@@ -4,6 +4,7 @@ name: release-windows
 #   push tag v* 或 workflow_dispatch 传 tag -> windows-latest 构建 -> 打包 + SHA256SUMS -> 附到同名 Release
 #   dry_run=true 时只构建并上传 workflow artifact，不写 Release
 on:
+  # 2026-12-29: 移除 push v* 自动触发，避免与 autoupdate-release.yml 冲突；仅保留手动触发
   workflow_dispatch:
     inputs:
       tag:
@@ -14,8 +15,6 @@ on:
         description: "只构建+校验和，不上传 Release"
         type: boolean
         default: false
-  push:
-    tags: ["v*"]
 
 permissions:
   contents: write
