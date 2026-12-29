@@ -149,44 +149,43 @@ jobs:
           Pop-Location
           Write-Host "PACKAGING PASS isDryRun=$isDryRun"
 
-            - name: Package browser variant to independent fixed channel
-              shell: pwsh
-              env:
-                VERSION: ${{ steps.ver.outputs.version }}
-                PRIVATE_KEY_SECRET: ${{ secrets.STARCODEDEV_SIGNING_PRIVATE_KEY }}
-                DRY_RUN_INPUT: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || false }}
-              run: |
-                $ErrorActionPreference = 'Stop'
-                $isPushTag = '${{ github.event_name }}' -eq 'push'
-                $isDryRun = $true
-                if ($isPushTag -or ($env:DRY_RUN_INPUT -eq 'false')) { $isDryRun = $false }
-                $env:CGO_ENABLED = '0'; $env:GOOS = 'windows'; $env:GOARCH = 'amd64'
-                New-Item -ItemType Directory -Force -Path payload-browser | Out-Null
-                Push-Location src/phase-a
-                go mod download
-                go build -trimpath -ldflags="-s -w -H windowsgui -X vaultd/internal/vault.Version=$env:VERSION" -o ../../payload-browser/vaultd.exe ./cmd/vaultd
-                if ($LASTEXITCODE -ne 0) { Pop-Location; throw 'vaultd build failed' }
-                Pop-Location
-                Copy-Item README.md payload-browser/README.md
-                $relArgs = @{
-                  ToolId = 'pmvault-browser'; ToolName = '密码管理器（浏览器版）'; Version = $env:VERSION
-                  Repository = $env:REPOSITORY; Executable = 'vaultd.exe'; PayloadDir = 'payload-browser'
-                  PublicKey = $env:PUBLIC_KEY; OutputDir = 'release-browser'; AssetPrefix = 'pmvault-browser'
-                  Processes = @('vaultd.exe'); ReleaseTag = 'pmvault-browser-channel'
-                }
-                if ($isDryRun) { $relArgs['SkipSign'] = $true } else { $relArgs['PrivateKey'] = $env:PRIVATE_KEY_SECRET }
-                & .\updater-toolkit\scripts\release-package.ps1 @relArgs
-                if ($LASTEXITCODE -ne 0) { throw 'browser variant package failed' }
-                Compress-Archive -Path 'release-browser/payload/*' -DestinationPath "release-browser/pmvault-browser-$env:VERSION-win-x64.zip" -Force
-                if (-not $isDryRun) {
-                  if (-not (gh release view 'pmvault-browser-channel' --repo $env:REPOSITORY 2>$null)) {
-                    gh release create 'pmvault-browser-channel' --repo $env:REPOSITORY --prerelease --title '密码管理器浏览器版自动更新频道' --notes '浏览器版固定更新频道（prerelease，避免影响主频道 latest）'
-                  }
-                  gh release upload 'pmvault-browser-channel' "release-browser/pmvault-browser-$env:VERSION-setup.exe" "release-browser/pmvault-browser-$env:VERSION-win-x64.zip" release-browser/update.json release-browser/update.json.sig --clobber --repo $env:REPOSITORY
-                  if ($LASTEXITCODE -ne 0) { throw 'browser variant upload failed' }
-                }
-                Write-Host 'BROWSER VARIANT PASS'
-
+      - name: Package browser variant to independent fixed channel
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+          PRIVATE_KEY_SECRET: ${{ secrets.STARCODEDEV_SIGNING_PRIVATE_KEY }}
+          DRY_RUN_INPUT: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || false }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $isPushTag = '${{ github.event_name }}' -eq 'push'
+          $isDryRun = $true
+          if ($isPushTag -or ($env:DRY_RUN_INPUT -eq 'false')) { $isDryRun = $false }
+          $env:CGO_ENABLED = '0'; $env:GOOS = 'windows'; $env:GOARCH = 'amd64'
+          New-Item -ItemType Directory -Force -Path payload-browser | Out-Null
+          Push-Location src/phase-a
+          go mod download
+          go build -trimpath -ldflags="-s -w -H windowsgui -X vaultd/internal/vault.Version=$env:VERSION" -o ../../payload-browser/vaultd.exe ./cmd/vaultd
+          if ($LASTEXITCODE -ne 0) { Pop-Location; throw 'vaultd build failed' }
+          Pop-Location
+          Copy-Item README.md payload-browser/README.md
+          $relArgs = @{
+            ToolId = 'pmvault-browser'; ToolName = '密码管理器（浏览器版）'; Version = $env:VERSION
+            Repository = $env:REPOSITORY; Executable = 'vaultd.exe'; PayloadDir = 'payload-browser'
+            PublicKey = $env:PUBLIC_KEY; OutputDir = 'release-browser'; AssetPrefix = 'pmvault-browser'
+            Processes = @('vaultd.exe'); ReleaseTag = 'pmvault-browser-channel'
+          }
+          if ($isDryRun) { $relArgs['SkipSign'] = $true } else { $relArgs['PrivateKey'] = $env:PRIVATE_KEY_SECRET }
+          & .\updater-toolkit\scripts\release-package.ps1 @relArgs
+          if ($LASTEXITCODE -ne 0) { throw 'browser variant package failed' }
+          Compress-Archive -Path 'release-browser/payload/*' -DestinationPath "release-browser/pmvault-browser-$env:VERSION-win-x64.zip" -Force
+          if (-not $isDryRun) {
+            if (-not (gh release view 'pmvault-browser-channel' --repo $env:REPOSITORY 2>$null)) {
+              gh release create 'pmvault-browser-channel' --repo $env:REPOSITORY --prerelease --title '密码管理器浏览器版自动更新频道' --notes '浏览器版固定更新频道（prerelease，避免影响主频道 latest）'
+            }
+            gh release upload 'pmvault-browser-channel' "release-browser/pmvault-browser-$env:VERSION-setup.exe" "release-browser/pmvault-browser-$env:VERSION-win-x64.zip" release-browser/update.json release-browser/update.json.sig --clobber --repo $env:REPOSITORY
+            if ($LASTEXITCODE -ne 0) { throw 'browser variant upload failed' }
+          }
+          Write-Host 'BROWSER VARIANT PASS'
       - name: Upload workflow artifacts
         uses: actions/upload-artifact@v4
         with:
