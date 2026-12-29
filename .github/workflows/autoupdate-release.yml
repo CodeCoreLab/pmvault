@@ -152,6 +152,7 @@ jobs:
       - name: Package browser variant to independent fixed channel
         shell: pwsh
         env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ steps.ver.outputs.version }}
           PRIVATE_KEY_SECRET: ${{ secrets.STARCODEDEV_SIGNING_PRIVATE_KEY }}
           DRY_RUN_INPUT: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || false }}
@@ -180,7 +181,7 @@ jobs:
           Compress-Archive -Path 'release-browser/payload/*' -DestinationPath "release-browser/pmvault-browser-$env:VERSION-win-x64.zip" -Force
           if (-not $isDryRun) {
             if (-not (gh release view 'pmvault-browser-channel' --repo $env:REPOSITORY 2>$null)) {
-              gh release create 'pmvault-browser-channel' --repo $env:REPOSITORY --prerelease --title '密码管理器浏览器版自动更新频道' --notes '浏览器版固定更新频道（prerelease，避免影响主频道 latest）'
+              gh release create 'pmvault-browser-channel' --target '${{ github.sha }}' --repo $env:REPOSITORY --prerelease --title '密码管理器浏览器版自动更新频道' --notes '浏览器版固定更新频道（prerelease，避免影响主频道 latest）'
             }
             gh release upload 'pmvault-browser-channel' "release-browser/pmvault-browser-$env:VERSION-setup.exe" "release-browser/pmvault-browser-$env:VERSION-win-x64.zip" release-browser/update.json release-browser/update.json.sig --clobber --repo $env:REPOSITORY
             if ($LASTEXITCODE -ne 0) { throw 'browser variant upload failed' }
